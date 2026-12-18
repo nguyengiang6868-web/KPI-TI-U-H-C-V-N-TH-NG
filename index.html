@@ -164,7 +164,7 @@
           <option value="Nam_2026">Năm học 2026</option>
         </select>
         <span id="currentUserDisplay"></span>
-        <button class="btn btn-outline btn-sm hidden" id="manageStaffBtn" onclick="openStaffManagerModal()">👥 Quản lý nhân sự</button>
+        <button class="btn btn-outline btn-sm hidden" id="manageStaffBtn" onclick="openStaffManagerModal()">👥 Quản lý nhân sự</button><button class="btn btn-outline btn-sm hidden" id="adminSuperBtn" onclick="openAdminSuperPanel()">⚙️ Quản trị toàn quyền</button>
         <button class="btn btn-outline btn-sm hidden" id="managePassBtn" onclick="openPassManagerModal()">🔐 Cấp MK người dùng</button>
         <button class="btn btn-outline btn-sm hidden" id="changeAdminPassBtn" onclick="changeAdminPassword()">🔑 Đổi MK Admin</button>
         <button class="btn btn-outline btn-sm" onclick="logout()">Đăng xuất</button>
@@ -1790,6 +1790,8 @@
       if (mgBtn) mgBtn.classList.toggle('hidden', currentUser.role !== 'ADMIN');
       const stBtn = document.getElementById('manageStaffBtn');
       if (stBtn) stBtn.classList.toggle('hidden', currentUser.role !== 'ADMIN');
+const superBtn = document.getElementById('adminSuperBtn');
+if (superBtn) superBtn.classList.toggle('hidden', currentUser.role !== 'ADMIN');
       populateFilters();
       switchTab('self');
     }
@@ -2354,5 +2356,330 @@
 
     loadState();
   </script>
+<!-- PANEL QUẢN TRỊ TOÀN QUYỀN (CHỈ ADMIN nv048) -->
+<div id="adminSuperPanel" class="modal-bg hidden" style="z-index:9999;">
+  <div class="modal" style="max-width:1040px;">
+    <div class="card-header">
+      <div>
+        <div class="card-title">⚙️ Bảng điều khiển Quản trị toàn quyền (ADMIN)</div>
+        <p style="font-size:13px;color:var(--muted);">
+          Cập nhật cấu hình hệ thống, bộ tiêu chí, dữ liệu phiếu đánh giá và đồng bộ Google Sheets.
+        </p>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="closeAdminSuperPanel()">✕ Đóng</button>
+    </div>
+
+    <div class="tabs" style="margin-bottom:14px;">
+      <button class="btn btn-outline btn-sm active" id="admTabConfigBtn" onclick="switchAdminSuperTab('config')">1. Cấu hình chung</button>
+      <button class="btn btn-outline btn-sm" id="admTabCriteriaBtn" onclick="switchAdminSuperTab('criteria')">2. Tiêu chí & Thang điểm</button>
+      <button class="btn btn-outline btn-sm" id="admTabEvaluationsBtn" onclick="switchAdminSuperTab('evaluations')">3. Phiếu & Điểm toàn trường</button>
+      <button class="btn btn-outline btn-sm" id="admTabBackupBtn" onclick="switchAdminSuperTab('backup')">4. Sao lưu / JSON</button>
+    </div>
+
+    <!-- TAB 1: CẤU HÌNH CHUNG -->
+    <div id="admPaneConfig">
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label>Tên hệ thống / Tiêu đề trang</label>
+          <input type="text" id="cfgAppTitle" placeholder="Phần mềm Đánh giá & Xếp loại Viên chức" />
+        </div>
+        <div class="form-group">
+          <label>Tên trường / Đơn vị</label>
+          <input type="text" id="cfgSchoolName" placeholder="Trường Tiểu học Vạn Thắng" />
+        </div>
+        <div class="form-group">
+          <label>Năm học / Kỳ đánh giá</label>
+          <input type="text" id="cfgPeriod" placeholder="Năm học 2026 - 2027" />
+        </div>
+        <div class="form-group">
+          <label>URL Web App Google Sheets</label>
+          <input type="text" id="cfgWebAppUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Thông báo chung hiển thị cho người dùng</label>
+        <textarea id="cfgNotice" rows="2" placeholder="Ví dụ: Hạn nộp phiếu tự đánh giá trước ngày..."></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" onclick="saveAdminConfig()">💾 Lưu & Đồng bộ cấu hình</button>
+        <button class="btn btn-outline btn-sm" onclick="syncFromCloud(true)">🔄 Kéo dữ liệu từ Sheets</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: TIÊU CHÍ & THANG ĐIỂM -->
+    <div id="admPaneCriteria" class="hidden">
+      <div class="filter-bar" style="margin-bottom:10px;">
+        <select id="admCriteriaGroupSelect" onchange="renderAdminCriteriaEditor()">
+          <option value="GV_VAN_HOA">Giáo viên chủ nhiệm / văn hóa (Mục 1 + 2)</option>
+          <option value="GV_BO_MON">GV Tiếng Anh, GDTC, Mĩ thuật, Âm nhạc, Tin học & ít giờ (Mục 1 + 3)</option>
+          <option value="BGH">Cán bộ quản lý (Mục 1 + 4)</option>
+          <option value="NHAN_VIEN">Nhân viên & Hợp đồng (Mục 1 + 5)</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="addAdminCriterionRow()">+ Thêm tiêu chí</button>
+        <button class="btn btn-primary btn-sm" onclick="saveAdminCriteria()">💾 Lưu bộ tiêu chí</button>
+        <button class="btn btn-danger btn-sm" onclick="resetAdminCriteria()">↺ Khôi phục gốc</button>
+      </div>
+      <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:90px;">Mã</th>
+              <th>Nội dung tiêu chí</th>
+              <th style="width:110px;">Điểm tối đa</th>
+              <th style="width:80px;">Xóa</th>
+            </tr>
+          </thead>
+          <tbody id="admCriteriaBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: PHIẾU & ĐIỂM TOÀN TRƯỜNG -->
+    <div id="admPaneEvaluations" class="hidden">
+      <div class="filter-bar" style="margin-bottom:10px;">
+        <input type="text" id="admEvalSearch" placeholder="Tìm mã hoặc họ tên..." oninput="renderAdminEvaluationsTable()" />
+        <button class="btn btn-outline btn-sm" onclick="unlockAllEvaluations()">🔓 Mở khóa tất cả phiếu</button>
+      </div>
+      <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Họ và tên</th>
+              <th>Trạng thái</th>
+              <th>Tự chấm</th>
+              <th>Duyệt</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="admEvaluationsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: SAO LƯU / JSON -->
+    <div id="admPaneBackup" class="hidden">
+      <div class="btn-row" style="margin-bottom:10px;">
+        <button class="btn btn-outline btn-sm" onclick="exportAdminBackupJSON()">⬇️ Xuất toàn bộ JSON</button>
+        <button class="btn btn-primary btn-sm" onclick="importAdminBackupJSON()">⬆️ Nạp JSON & Đồng bộ</button>
+      </div>
+      <textarea id="admBackupTextarea" rows="14" style="width:100%;font-family:monospace;font-size:12px;"></textarea>
+    </div>
+  </div>
+const ADMIN_CONFIG_KEY = 'kpi_app_config_v1';
+const ADMIN_CRITERIA_KEY = 'kpi_criteria_config_v1';
+
+function isSuperAdmin() {
+  return Boolean(currentUser && (currentUser.role === 'ADMIN' || currentUser.id === 'nv048'));
+}
+
+function getAppConfig() {
+  const defaults = {
+    appTitle: document.title || 'Phần mềm Đánh giá & Xếp loại Viên chức',
+    schoolName: 'Trường Tiểu học Vạn Thắng',
+    period: typeof currentPeriod !== 'undefined' ? currentPeriod : 'Năm học 2026 - 2027',
+    notice: ''
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(ADMIN_CONFIG_KEY) || '{}');
+    return { ...defaults, ...saved };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function applyAppConfig(cfg) {
+  if (!cfg) return;
+  if (cfg.appTitle) document.title = cfg.appTitle;
+  const schoolEl = document.getElementById('schoolNameDisplay');
+  if (schoolEl && cfg.schoolName) schoolEl.textContent = cfg.schoolName;
+  const noticeEl = document.getElementById('globalNoticeDisplay');
+  if (noticeEl) {
+    noticeEl.textContent = cfg.notice || '';
+    noticeEl.classList.toggle('hidden', !cfg.notice);
+  }
+}
+
+function openAdminSuperPanel() {
+  if (!isSuperAdmin()) {
+    alert('Chỉ Quản trị viên (nv048) mới có quyền mở bảng điều khiển này.');
+    return;
+  }
+  const cfg = getAppConfig();
+  document.getElementById('cfgAppTitle').value = cfg.appTitle || '';
+  document.getElementById('cfgSchoolName').value = cfg.schoolName || '';
+  document.getElementById('cfgPeriod').value = cfg.period || '';
+  document.getElementById('cfgWebAppUrl').value =
+    (typeof GOOGLE_SHEET_WEBAPP_URL !== 'undefined' ? GOOGLE_SHEET_WEBAPP_URL : '') || '';
+  document.getElementById('cfgNotice').value = cfg.notice || '';
+
+  switchAdminSuperTab('config');
+  document.getElementById('adminSuperPanel').classList.remove('hidden');
+}
+
+function closeAdminSuperPanel() {
+  document.getElementById('adminSuperPanel').classList.add('hidden');
+}
+
+function switchAdminSuperTab(tab) {
+  ['config', 'criteria', 'evaluations', 'backup'].forEach(t => {
+    document.getElementById('admPane' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+    document.getElementById('admTab' + t[0].toUpperCase() + t.slice(1) + 'Btn').classList.toggle('active', t === tab);
+  });
+  if (tab === 'criteria') renderAdminCriteriaEditor();
+  if (tab === 'evaluations') renderAdminEvaluationsTable();
+  if (tab === 'backup') exportAdminBackupJSON();
+}
+
+function saveAdminConfig() {
+  if (!isSuperAdmin()) return;
+  const cfg = {
+    appTitle: document.getElementById('cfgAppTitle').value.trim(),
+    schoolName: document.getElementById('cfgSchoolName').value.trim(),
+    period: document.getElementById('cfgPeriod').value.trim(),
+    notice: document.getElementById('cfgNotice').value.trim()
+  };
+  localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(cfg));
+  applyAppConfig(cfg);
+  if (typeof pushToCloud === 'function') pushToCloud('appConfig', cfg);
+
+  const newUrl = document.getElementById('cfgWebAppUrl').value.trim();
+  if (newUrl) {
+    localStorage.setItem('kpi_webapp_url_v1', newUrl);
+  }
+  showToast('Đã lưu cấu hình và gửi đồng bộ!');
+}
+
+function renderAdminCriteriaEditor() {
+  const groupKey = document.getElementById('admCriteriaGroupSelect').value;
+  const list = (typeof CRITERIA_BY_GROUP !== 'undefined' && CRITERIA_BY_GROUP[groupKey]) || [];
+  document.getElementById('admCriteriaBody').innerHTML = list.map((c, i) => `
+    <tr>
+      <td><input type="text" class="adm-crit-id" value="${c.id}" style="width:100%;" /></td>
+      <td><input type="text" class="adm-crit-name" value="${(c.name || '').replace(/"/g, '&quot;')}" style="width:100%;" /></td>
+      <td><input type="number" class="adm-crit-max" value="${Number(c.max) || 0}" min="0" style="width:100%;" /></td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeAdminCriterionRow(${i})">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+function addAdminCriterionRow() {
+  const groupKey = document.getElementById('admCriteriaGroupSelect').value;
+  CRITERIA_BY_GROUP[groupKey] = CRITERIA_BY_GROUP[groupKey] || [];
+  CRITERIA_BY_GROUP[groupKey].push({ id: 'TC_' + Date.now().toString().slice(-4), name: 'Tiêu chí mới', max: 5 });
+  renderAdminCriteriaEditor();
+}
+
+function removeAdminCriterionRow(index) {
+  const groupKey = document.getElementById('admCriteriaGroupSelect').value;
+  CRITERIA_BY_GROUP[groupKey].splice(index, 1);
+  renderAdminCriteriaEditor();
+}
+
+function saveAdminCriteria() {
+  if (!isSuperAdmin()) return;
+  const groupKey = document.getElementById('admCriteriaGroupSelect').value;
+  const ids = [...document.querySelectorAll('.adm-crit-id')];
+  const names = [...document.querySelectorAll('.adm-crit-name')];
+  const maxes = [...document.querySelectorAll('.adm-crit-max')];
+  CRITERIA_BY_GROUP[groupKey] = ids.map((el, i) => ({
+    id: el.value.trim() || `TC_${i + 1}`,
+    name: names[i].value.trim(),
+    max: Number(maxes[i].value) || 0
+  }));
+  localStorage.setItem(ADMIN_CRITERIA_KEY, JSON.stringify(CRITERIA_BY_GROUP));
+  if (typeof pushToCloud === 'function') pushToCloud('criteriaConfig', CRITERIA_BY_GROUP);
+  if (typeof renderAll === 'function') renderAll();
+  showToast('Đã cập nhật bộ tiêu chí và đồng bộ!');
+}
+
+function resetAdminCriteria() {
+  if (!isSuperAdmin() || !confirm('Khôi phục bộ tiêu chí mặc định?')) return;
+  localStorage.removeItem(ADMIN_CRITERIA_KEY);
+  showToast('Hãy tải lại trang để áp dụng bộ tiêu chí gốc.');
+}
+
+function renderAdminEvaluationsTable() {
+  const q = (document.getElementById('admEvalSearch')?.value || '').toLowerCase();
+  const list = (typeof REAL_STAFF !== 'undefined' ? REAL_STAFF : []).filter(u =>
+    !q || u.name.toLowerCase().includes(q) || u.id.toLowerCase().includes(q)
+  );
+  document.getElementById('admEvaluationsBody').innerHTML = list.map(u => {
+    const key = typeof getEvalKey === 'function' ? getEvalKey(u.id) : u.id;
+    const rec = state?.evaluations?.[key] || {};
+    const selfSum = typeof sumObj === 'function' ? sumObj(rec.scores, u) : '-';
+    const finalSum = rec.bghScores || rec.ttScores ? (typeof sumObj === 'function' ? sumObj(rec.bghScores || rec.ttScores, u) : '-') : '-';
+    return `
+      <tr>
+        <td><code>${u.id}</code></td>
+        <td><strong>${u.name}</strong></td>
+        <td>${rec.status || 'Chưa nộp'}</td>
+        <td>${selfSum ?? '-'}</td>
+        <td>${finalSum ?? '-'}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick="closeAdminSuperPanel();openReviewModal('${u.id}')">Sửa phiếu</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteAdminEvaluation('${key}','${u.name.replace(/'/g, "\\'")}')">Xóa</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function deleteAdminEvaluation(key, name) {
+  if (!isSuperAdmin() || !confirm(`Xóa dữ liệu phiếu của ${name}?`)) return;
+  delete state.evaluations[key];
+  if (typeof saveState === 'function') saveState();
+  renderAdminEvaluationsTable();
+  showToast(`Đã xóa phiếu của ${name}.`);
+}
+
+function unlockAllEvaluations() {
+  if (!isSuperAdmin() || !state?.evaluations) return;
+  Object.values(state.evaluations).forEach(rec => {
+    if (rec && typeof rec === 'object') rec.locked = false;
+  });
+  if (typeof saveState === 'function') saveState();
+  renderAdminEvaluationsTable();
+  showToast('Đã mở khóa toàn bộ phiếu.');
+}
+
+function exportAdminBackupJSON() {
+  const payload = {
+    config: getAppConfig(),
+    staffList: typeof REAL_STAFF !== 'undefined' ? REAL_STAFF : [],
+    criteriaConfig: typeof CRITERIA_BY_GROUP !== 'undefined' ? CRITERIA_BY_GROUP : {},
+    state: state || {}
+  };
+  document.getElementById('admBackupTextarea').value = JSON.stringify(payload, null, 2);
+}
+
+function importAdminBackupJSON() {
+  if (!isSuperAdmin()) return;
+  try {
+    const data = JSON.parse(document.getElementById('admBackupTextarea').value);
+    if (data.config) {
+      localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(data.config));
+      applyAppConfig(data.config);
+      if (typeof pushToCloud === 'function') pushToCloud('appConfig', data.config);
+    }
+    if (Array.isArray(data.staffList) && data.staffList.length && typeof saveCustomStaff === 'function') {
+      REAL_STAFF = data.staffList;
+      saveCustomStaff();
+    }
+    if (data.criteriaConfig && typeof CRITERIA_BY_GROUP !== 'undefined') {
+      Object.assign(CRITERIA_BY_GROUP, data.criteriaConfig);
+      localStorage.setItem(ADMIN_CRITERIA_KEY, JSON.stringify(CRITERIA_BY_GROUP));
+      if (typeof pushToCloud === 'function') pushToCloud('criteriaConfig', CRITERIA_BY_GROUP);
+    }
+    if (data.state && typeof state !== 'undefined') {
+      state = data.state;
+      if (typeof saveState === 'function') saveState();
+    }
+    if (typeof renderAll === 'function') renderAll();
+    showToast('Đã nạp bản sao lưu JSON và đồng bộ!');
+  } catch (e) {
+    alert('JSON không hợp lệ: ' + e.message);
+  }
+}</div>
 </body>
 </html>
