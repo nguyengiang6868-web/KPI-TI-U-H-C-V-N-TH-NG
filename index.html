@@ -101,6 +101,10 @@
       .print-header { display: block !important; text-align: center; margin-bottom: 20px; }
     }
     .print-header { display: none; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   </style>
 </head>
 <body>
@@ -140,7 +144,7 @@
       <div class="brand">
         <div class="brand-icon">KPI</div>
         <div>
-          <div class="brand-title">Phần mềm Đánh giá & Xếp loại Viên chức trường Tiểu học Vạn Thắng</div>
+          <div class="brand-title" id="schoolNameDisplay">Phần mềm Đánh giá & Xếp loại Viên chức trường Tiểu học Vạn Thắng</div>
           <div class="brand-sub">Danh sách chính thức: 80 nhân sự | 7 Tổ (BGH, Tổ 1–5, Văn phòng)</div>
           <div class="brand-sub">Quản trị viên: Nguyễn Trường Giang</div>
         </div>
@@ -172,6 +176,7 @@
     </header>
 
     <main class="container">
+      <div id="globalNoticeDisplay" class="card hidden" style="background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;font-weight:600;margin-bottom:16px;"></div>
       <div class="tabs no-print" id="navTabs">
         <button class="tab-btn active" data-tab="self">📝 Tự đánh giá & Minh chứng</button>
         <button class="tab-btn" data-tab="peer">🤝 Đánh giá chéo đồng nghiệp</button>
@@ -1632,6 +1637,14 @@
           localStorage.setItem('kpi_staff_list_v1', JSON.stringify(REAL_STAFF));
           populateQuickLogin();
         }
+        if (data && data.appConfig && typeof data.appConfig === 'object') {
+          localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(data.appConfig));
+          applyAppConfig(data.appConfig);
+        }
+        if (data && data.criteriaConfig && typeof data.criteriaConfig === 'object') {
+          Object.assign(CRITERIA_BY_GROUP, data.criteriaConfig);
+          localStorage.setItem(ADMIN_CRITERIA_KEY, JSON.stringify(CRITERIA_BY_GROUP));
+        }
         if (currentUser) {
           renderAll();
         }
@@ -2354,118 +2367,6 @@ if (superBtn) superBtn.classList.toggle('hidden', currentUser.role !== 'ADMIN');
       `).join('');
     }
 
-    loadState();
-  </script>
-<!-- PANEL QUẢN TRỊ TOÀN QUYỀN (CHỈ ADMIN nv048) -->
-<div id="adminSuperPanel" class="modal-bg hidden" style="z-index:9999;">
-  <div class="modal" style="max-width:1040px;">
-    <div class="card-header">
-      <div>
-        <div class="card-title">⚙️ Bảng điều khiển Quản trị toàn quyền (ADMIN)</div>
-        <p style="font-size:13px;color:var(--muted);">
-          Cập nhật cấu hình hệ thống, bộ tiêu chí, dữ liệu phiếu đánh giá và đồng bộ Google Sheets.
-        </p>
-      </div>
-      <button class="btn btn-outline btn-sm" onclick="closeAdminSuperPanel()">✕ Đóng</button>
-    </div>
-
-    <div class="tabs" style="margin-bottom:14px;">
-      <button class="btn btn-outline btn-sm active" id="admTabConfigBtn" onclick="switchAdminSuperTab('config')">1. Cấu hình chung</button>
-      <button class="btn btn-outline btn-sm" id="admTabCriteriaBtn" onclick="switchAdminSuperTab('criteria')">2. Tiêu chí & Thang điểm</button>
-      <button class="btn btn-outline btn-sm" id="admTabEvaluationsBtn" onclick="switchAdminSuperTab('evaluations')">3. Phiếu & Điểm toàn trường</button>
-      <button class="btn btn-outline btn-sm" id="admTabBackupBtn" onclick="switchAdminSuperTab('backup')">4. Sao lưu / JSON</button>
-    </div>
-
-    <!-- TAB 1: CẤU HÌNH CHUNG -->
-    <div id="admPaneConfig">
-      <div class="grid-2" style="gap:12px;">
-        <div class="form-group">
-          <label>Tên hệ thống / Tiêu đề trang</label>
-          <input type="text" id="cfgAppTitle" placeholder="Phần mềm Đánh giá & Xếp loại Viên chức" />
-        </div>
-        <div class="form-group">
-          <label>Tên trường / Đơn vị</label>
-          <input type="text" id="cfgSchoolName" placeholder="Trường Tiểu học Vạn Thắng" />
-        </div>
-        <div class="form-group">
-          <label>Năm học / Kỳ đánh giá</label>
-          <input type="text" id="cfgPeriod" placeholder="Năm học 2026 - 2027" />
-        </div>
-        <div class="form-group">
-          <label>URL Web App Google Sheets</label>
-          <input type="text" id="cfgWebAppUrl" placeholder="https://script.google.com/macros/s/.../exec" />
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Thông báo chung hiển thị cho người dùng</label>
-        <textarea id="cfgNotice" rows="2" placeholder="Ví dụ: Hạn nộp phiếu tự đánh giá trước ngày..."></textarea>
-      </div>
-      <div class="btn-row">
-        <button class="btn btn-primary btn-sm" onclick="saveAdminConfig()">💾 Lưu & Đồng bộ cấu hình</button>
-        <button class="btn btn-outline btn-sm" onclick="syncFromCloud(true)">🔄 Kéo dữ liệu từ Sheets</button>
-      </div>
-    </div>
-
-    <!-- TAB 2: TIÊU CHÍ & THANG ĐIỂM -->
-    <div id="admPaneCriteria" class="hidden">
-      <div class="filter-bar" style="margin-bottom:10px;">
-        <select id="admCriteriaGroupSelect" onchange="renderAdminCriteriaEditor()">
-          <option value="GV_VAN_HOA">Giáo viên chủ nhiệm / văn hóa (Mục 1 + 2)</option>
-          <option value="GV_BO_MON">GV Tiếng Anh, GDTC, Mĩ thuật, Âm nhạc, Tin học & ít giờ (Mục 1 + 3)</option>
-          <option value="BGH">Cán bộ quản lý (Mục 1 + 4)</option>
-          <option value="NHAN_VIEN">Nhân viên & Hợp đồng (Mục 1 + 5)</option>
-        </select>
-        <button class="btn btn-outline btn-sm" onclick="addAdminCriterionRow()">+ Thêm tiêu chí</button>
-        <button class="btn btn-primary btn-sm" onclick="saveAdminCriteria()">💾 Lưu bộ tiêu chí</button>
-        <button class="btn btn-danger btn-sm" onclick="resetAdminCriteria()">↺ Khôi phục gốc</button>
-      </div>
-      <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:90px;">Mã</th>
-              <th>Nội dung tiêu chí</th>
-              <th style="width:110px;">Điểm tối đa</th>
-              <th style="width:80px;">Xóa</th>
-            </tr>
-          </thead>
-          <tbody id="admCriteriaBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 3: PHIẾU & ĐIỂM TOÀN TRƯỜNG -->
-    <div id="admPaneEvaluations" class="hidden">
-      <div class="filter-bar" style="margin-bottom:10px;">
-        <input type="text" id="admEvalSearch" placeholder="Tìm mã hoặc họ tên..." oninput="renderAdminEvaluationsTable()" />
-        <button class="btn btn-outline btn-sm" onclick="unlockAllEvaluations()">🔓 Mở khóa tất cả phiếu</button>
-      </div>
-      <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Mã</th>
-              <th>Họ và tên</th>
-              <th>Trạng thái</th>
-              <th>Tự chấm</th>
-              <th>Duyệt</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="admEvaluationsBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 4: SAO LƯU / JSON -->
-    <div id="admPaneBackup" class="hidden">
-      <div class="btn-row" style="margin-bottom:10px;">
-        <button class="btn btn-outline btn-sm" onclick="exportAdminBackupJSON()">⬇️ Xuất toàn bộ JSON</button>
-        <button class="btn btn-primary btn-sm" onclick="importAdminBackupJSON()">⬆️ Nạp JSON & Đồng bộ</button>
-      </div>
-      <textarea id="admBackupTextarea" rows="14" style="width:100%;font-family:monospace;font-size:12px;"></textarea>
-    </div>
-  </div>
 const ADMIN_CONFIG_KEY = 'kpi_app_config_v1';
 const ADMIN_CRITERIA_KEY = 'kpi_criteria_config_v1';
 
@@ -2680,6 +2581,133 @@ function importAdminBackupJSON() {
   } catch (e) {
     alert('JSON không hợp lệ: ' + e.message);
   }
-}</div>
+}
+
+    // Nạp cấu hình & tiêu chí tùy chỉnh từ localStorage nếu có
+    (function initAdminOverrides() {
+      try {
+        const savedCrit = JSON.parse(localStorage.getItem(ADMIN_CRITERIA_KEY) || 'null');
+        if (savedCrit && typeof savedCrit === 'object') {
+          Object.assign(CRITERIA_BY_GROUP, savedCrit);
+        }
+      } catch (e) {}
+      try {
+        applyAppConfig(getAppConfig());
+      } catch (e) {}
+    })();
+
+    loadState();
+  </script>
+
+<!-- PANEL QUẢN TRỊ TOÀN QUYỀN (CHỈ ADMIN nv048) -->
+<div id="adminSuperPanel" class="modal-bg hidden" style="z-index:9999;">
+  <div class="modal" style="max-width:1040px;">
+    <div class="card-header">
+      <div>
+        <div class="card-title">⚙️ Bảng điều khiển Quản trị toàn quyền (ADMIN)</div>
+        <p style="font-size:13px;color:var(--muted);">
+          Cập nhật cấu hình hệ thống, bộ tiêu chí, dữ liệu phiếu đánh giá và đồng bộ Google Sheets.
+        </p>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="closeAdminSuperPanel()">✕ Đóng</button>
+    </div>
+
+    <div class="tabs" style="margin-bottom:14px;">
+      <button class="btn btn-outline btn-sm active" id="admTabConfigBtn" onclick="switchAdminSuperTab('config')">1. Cấu hình chung</button>
+      <button class="btn btn-outline btn-sm" id="admTabCriteriaBtn" onclick="switchAdminSuperTab('criteria')">2. Tiêu chí & Thang điểm</button>
+      <button class="btn btn-outline btn-sm" id="admTabEvaluationsBtn" onclick="switchAdminSuperTab('evaluations')">3. Phiếu & Điểm toàn trường</button>
+      <button class="btn btn-outline btn-sm" id="admTabBackupBtn" onclick="switchAdminSuperTab('backup')">4. Sao lưu / JSON</button>
+    </div>
+
+    <!-- TAB 1: CẤU HÌNH CHUNG -->
+    <div id="admPaneConfig">
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label>Tên hệ thống / Tiêu đề trang</label>
+          <input type="text" id="cfgAppTitle" placeholder="Phần mềm Đánh giá & Xếp loại Viên chức" />
+        </div>
+        <div class="form-group">
+          <label>Tên trường / Đơn vị</label>
+          <input type="text" id="cfgSchoolName" placeholder="Trường Tiểu học Vạn Thắng" />
+        </div>
+        <div class="form-group">
+          <label>Năm học / Kỳ đánh giá</label>
+          <input type="text" id="cfgPeriod" placeholder="Năm học 2026 - 2027" />
+        </div>
+        <div class="form-group">
+          <label>URL Web App Google Sheets</label>
+          <input type="text" id="cfgWebAppUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Thông báo chung hiển thị cho người dùng</label>
+        <textarea id="cfgNotice" rows="2" placeholder="Ví dụ: Hạn nộp phiếu tự đánh giá trước ngày..."></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" onclick="saveAdminConfig()">💾 Lưu & Đồng bộ cấu hình</button>
+        <button class="btn btn-outline btn-sm" onclick="syncFromCloud(true)">🔄 Kéo dữ liệu từ Sheets</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: TIÊU CHÍ & THANG ĐIỂM -->
+    <div id="admPaneCriteria" class="hidden">
+      <div class="filter-bar" style="margin-bottom:10px;">
+        <select id="admCriteriaGroupSelect" onchange="renderAdminCriteriaEditor()">
+          <option value="GV_VAN_HOA">Giáo viên chủ nhiệm / văn hóa (Mục 1 + 2)</option>
+          <option value="GV_BO_MON">GV Tiếng Anh, GDTC, Mĩ thuật, Âm nhạc, Tin học & ít giờ (Mục 1 + 3)</option>
+          <option value="BGH">Cán bộ quản lý (Mục 1 + 4)</option>
+          <option value="NHAN_VIEN">Nhân viên & Hợp đồng (Mục 1 + 5)</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="addAdminCriterionRow()">+ Thêm tiêu chí</button>
+        <button class="btn btn-primary btn-sm" onclick="saveAdminCriteria()">💾 Lưu bộ tiêu chí</button>
+        <button class="btn btn-danger btn-sm" onclick="resetAdminCriteria()">↺ Khôi phục gốc</button>
+      </div>
+      <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:90px;">Mã</th>
+              <th>Nội dung tiêu chí</th>
+              <th style="width:110px;">Điểm tối đa</th>
+              <th style="width:80px;">Xóa</th>
+            </tr>
+          </thead>
+          <tbody id="admCriteriaBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: PHIẾU & ĐIỂM TOÀN TRƯỜNG -->
+    <div id="admPaneEvaluations" class="hidden">
+      <div class="filter-bar" style="margin-bottom:10px;">
+        <input type="text" id="admEvalSearch" placeholder="Tìm mã hoặc họ tên..." oninput="renderAdminEvaluationsTable()" />
+        <button class="btn btn-outline btn-sm" onclick="unlockAllEvaluations()">🔓 Mở khóa tất cả phiếu</button>
+      </div>
+      <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Họ và tên</th>
+              <th>Trạng thái</th>
+              <th>Tự chấm</th>
+              <th>Duyệt</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="admEvaluationsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: SAO LƯU / JSON -->
+    <div id="admPaneBackup" class="hidden">
+      <div class="btn-row" style="margin-bottom:10px;">
+        <button class="btn btn-outline btn-sm" onclick="exportAdminBackupJSON()">⬇️ Xuất toàn bộ JSON</button>
+        <button class="btn btn-primary btn-sm" onclick="importAdminBackupJSON()">⬆️ Nạp JSON & Đồng bộ</button>
+      </div>
+      <textarea id="admBackupTextarea" rows="14" style="width:100%;font-family:monospace;font-size:12px;"></textarea>
+    </div>
+  </div>
 </body>
 </html>
